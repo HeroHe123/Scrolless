@@ -1,26 +1,23 @@
 # Scrolless
 
-Scrolless is an accountability-first sleep alarm app for iOS, built with SwiftUI.
+Scrolless is a premium-feeling iOS demo app built in SwiftUI for sleep accountability.
 
-## MVP
-- Set bedtime and wake time
-- Arm a sleep protection window
-- Schedule a morning alarm notification
-- Log a local sleep session
-- Show a morning summary
-- Scaffold Screen Time integration for nighttime-only accountability
+## Demo concept
+- Set a sleep contract with bedtime, wake time, and nightly penalty
+- Arm a protected sleep window
+- Review sleep calendar history, analysis, and leaderboard standings
+- See a presentable dark-mode product demo with polished cards and icon-based UI
 
-## Tech
-- SwiftUI
-- SwiftData
-- UserNotifications
-- FamilyControls / DeviceActivity / ManagedSettings (scaffolded)
-- HealthKit (placeholder)
-
-## Open in Xcode
-1. Open `Scrolless/Scrolless.xcodeproj`
-2. Select an iPhone simulator
-3. Build and run
+## Included in this version
+- High-end dark UI demo
+- Dashboard with alarm and commitment card
+- Sleep calendar view
+- Insights / sleep analysis view
+- Friends leaderboard view
+- Settings view
+- Active sleep mode screen
+- Morning summary screen
+- Demo data for presentation and iteration
 
 ## Notes
-This starter is intentionally scaffold-first. Screen Time entitlements and exact behavior still need to be finalized in Apple Developer settings and tested on-device.
+This repo is currently a demo-oriented product prototype. Screen Time enforcement, payments, backend sync, and friend networking are not production-ready in this version.

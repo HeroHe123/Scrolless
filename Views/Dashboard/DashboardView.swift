@@ -1,125 +1,167 @@
 import SwiftUI
-import SwiftData
 
 struct DashboardView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query(sort: \SleepSchedule.createdAt) private var schedules: [SleepSchedule]
-    @Query(sort: \SleepSession.createdAt, order: .reverse) private var sessions: [SleepSession]
-    @StateObject private var viewModel = DashboardViewModel()
+    @State private var isArmed = true
+    @State private var pulse = false
 
-    var activeSchedule: SleepSchedule? { schedules.first }
+    private let contract = DemoData.contract
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 20) {
-                    Text("Tonight")
-                        .font(.largeTitle.bold())
-
-                    if let schedule = activeSchedule {
-                        scheduleCard(for: schedule)
-                    }
-
-                    if let session = sessions.first {
-                        lastSessionCard(session)
-                    }
-
-                    if let error = viewModel.lastError {
-                        Text(error)
-                            .foregroundStyle(.red)
-                            .font(.footnote)
-                    }
+                    header
+                    contractCard
+                    metricsRow
+                    leaderboardPreview
+                    analysisPreview
                 }
-                .padding()
+                .padding(20)
             }
-            .navigationTitle("Scrolless")
+            .navigationBarTitleDisplayMode(.inline)
+            .scrollessBackground()
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1.8).repeatForever(autoreverses: true)) {
+                pulse.toggle()
+            }
         }
     }
 
-    @ViewBuilder
-    private func scheduleCard(for schedule: SleepSchedule) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Sleep protection window")
-                .font(.headline)
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Scrolless")
+                .font(.system(size: 34, weight: .bold, design: .rounded))
+                .foregroundStyle(ScrollessTheme.textPrimary)
+            Text("A sleep accountability contract that makes nighttime scrolling expensive.")
+                .foregroundStyle(ScrollessTheme.textSecondary)
+        }
+    }
 
-            Text("Bedtime: \(formatTime(hour: schedule.bedtimeHour, minute: schedule.bedtimeMinute))")
-            Text("Wake: \(formatTime(hour: schedule.wakeHour, minute: schedule.wakeMinute))")
-
-            Button(viewModel.isAlarmArmed ? "Alarm Armed" : "Arm Tonight’s Alarm") {
-                Task {
-                    let bedtime = nextDate(hour: schedule.bedtimeHour, minute: schedule.bedtimeMinute, preferTodayIfFuture: true)
-                    let wakeDate = nextWakeDate(hour: schedule.wakeHour, minute: schedule.wakeMinute)
-                    await viewModel.armTonight(bedtime: bedtime, wakeDate: wakeDate, context: modelContext)
+    private var contractCard: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Tonight's Contract")
+                            .font(.headline)
+                            .foregroundStyle(ScrollessTheme.textSecondary)
+                        Text("\(contract.bedtime)  •  \(contract.wakeTime)")
+                            .font(.title2.weight(.bold))
+                            .foregroundStyle(ScrollessTheme.textPrimary)
+                    }
+                    Spacer()
+                    ZStack {
+                        Circle()
+                            .fill((isArmed ? ScrollessTheme.accent : Color.gray).opacity(pulse ? 0.28 : 0.14))
+                            .frame(width: 58, height: 58)
+                        Image(systemName: isArmed ? "shield.fill" : "shield.slash.fill")
+                            .font(.title3)
+                            .foregroundStyle(isArmed ? ScrollessTheme.accent : ScrollessTheme.textSecondary)
+                    }
                 }
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(viewModel.isAlarmArmed)
 
-            if viewModel.isAlarmArmed {
-                NavigationLink {
-                    ActiveSleepSessionView(endSession: {
-                        Task { await viewModel.endSession(context: modelContext) }
-                    })
+                HStack(spacing: 12) {
+                    MetricPill(title: "Penalty", value: "$\(contract.nightlyPenalty)")
+                    MetricPill(title: "Streak", value: "\(contract.streak) days")
+                    MetricPill(title: "Score", value: "\(contract.sleepScore)")
+                }
+
+                Button {
+                    withAnimation(.spring(response: 0.45, dampingFraction: 0.88)) {
+                        isArmed.toggle()
+                    }
                 } label: {
-                    Text("Open Active Session")
-                        .frame(maxWidth: .infinity)
+                    HStack {
+                        Image(systemName: isArmed ? "moon.stars.fill" : "alarm.fill")
+                        Text(isArmed ? "Sleep Protection Armed" : "Arm Tonight's Alarm")
+                            .fontWeight(.semibold)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+                    .background(isArmed ? ScrollessTheme.accent : ScrollessTheme.warning)
+                    .foregroundStyle(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
-                .buttonStyle(.bordered)
+
+                NavigationLink {
+                    ActiveSleepSessionView()
+                } label: {
+                    HStack {
+                        Image(systemName: "waveform.badge.magnifyingglass")
+                        Text("Open Active Sleep Mode")
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                    }
+                    .foregroundStyle(ScrollessTheme.textPrimary)
+                }
             }
         }
-        .padding()
-        .background(.ultraThinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 20))
     }
 
-    @ViewBuilder
-    private func lastSessionCard(_ session: SleepSession) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Last session")
-                .font(.headline)
-            Text("Disruptions: \(session.disruptionCount)")
-            Text("Started: \(session.startDate.formatted(date: .abbreviated, time: .shortened))")
-            if let wake = session.actualWakeDate {
-                Text("Ended: \(wake.formatted(date: .abbreviated, time: .shortened))")
+    private var metricsRow: some View {
+        HStack(spacing: 16) {
+            GlassCard {
+                VStack(alignment: .leading, spacing: 8) {
+                    Image(systemName: "dollarsign.circle.fill")
+                        .foregroundStyle(ScrollessTheme.warning)
+                    Text("This Month")
+                        .foregroundStyle(ScrollessTheme.textSecondary)
+                    Text("$\(contract.monthlyLoss)")
+                        .font(.title.weight(.bold))
+                        .foregroundStyle(ScrollessTheme.textPrimary)
+                }
             }
-            NavigationLink {
-                MorningSummaryView(session: session)
-            } label: {
-                Text("View summary")
+
+            GlassCard {
+                VStack(alignment: .leading, spacing: 8) {
+                    Image(systemName: "bed.double.fill")
+                        .foregroundStyle(ScrollessTheme.success)
+                    Text("Protected Nights")
+                        .foregroundStyle(ScrollessTheme.textSecondary)
+                    Text("12")
+                        .font(.title.weight(.bold))
+                        .foregroundStyle(ScrollessTheme.textPrimary)
+                }
             }
         }
-        .padding()
-        .background(.thinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 20))
     }
 
-    private func formatTime(hour: Int, minute: Int) -> String {
-        var comps = DateComponents()
-        comps.hour = hour
-        comps.minute = minute
-        let date = Calendar.current.date(from: comps) ?? .now
-        return date.formatted(date: .omitted, time: .shortened)
-    }
-
-    private func nextDate(hour: Int, minute: Int, preferTodayIfFuture: Bool) -> Date {
-        let calendar = Calendar.current
-        let now = Date()
-        var components = calendar.dateComponents([.year, .month, .day], from: now)
-        components.hour = hour
-        components.minute = minute
-        components.second = 0
-        let today = calendar.date(from: components) ?? now
-
-        if preferTodayIfFuture && today > now {
-            return today
+    private var leaderboardPreview: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: 14) {
+                SectionHeader(title: "Accountability Circle", subtitle: "Your group sees whether you held the line.")
+                ForEach(DemoData.leaderboard.prefix(3)) { friend in
+                    FriendRow(friend: friend)
+                }
+            }
         }
-
-        return calendar.date(byAdding: .day, value: 1, to: today) ?? today
     }
 
-    private func nextWakeDate(hour: Int, minute: Int) -> Date {
-        let calendar = Calendar.current
-        let bedtime = nextDate(hour: hour, minute: minute, preferTodayIfFuture: false)
-        return bedtime
+    private var analysisPreview: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: 14) {
+                SectionHeader(title: "Sleep Analysis", subtitle: "Clean, simple, and presentation-ready.")
+                ForEach(DemoData.insights.prefix(2)) { insight in
+                    HStack {
+                        Image(systemName: insight.systemImage)
+                            .frame(width: 34)
+                            .foregroundStyle(ScrollessTheme.accent)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(insight.title)
+                                .foregroundStyle(ScrollessTheme.textSecondary)
+                                .font(.caption)
+                            Text(insight.value)
+                                .foregroundStyle(ScrollessTheme.textPrimary)
+                                .font(.headline)
+                        }
+                        Spacer()
+                        Text(insight.subtitle)
+                            .foregroundStyle(ScrollessTheme.textSecondary)
+                            .font(.caption)
+                    }
+                }
+            }
+        }
     }
 }

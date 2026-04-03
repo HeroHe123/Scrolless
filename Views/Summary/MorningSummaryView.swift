@@ -1,32 +1,58 @@
 import SwiftUI
 
 struct MorningSummaryView: View {
-    let session: SleepSession
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text("Morning Summary")
-                .font(.largeTitle.bold())
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Morning Result")
+                        .font(.largeTitle.bold())
+                        .foregroundStyle(ScrollessTheme.textPrimary)
+                    Text("A clear summary of whether the contract held through the night.")
+                        .foregroundStyle(ScrollessTheme.textSecondary)
+                }
 
-            summaryRow("Planned wake", value: session.plannedWakeDate.formatted(date: .abbreviated, time: .shortened))
-            summaryRow("Actual wake", value: session.actualWakeDate?.formatted(date: .abbreviated, time: .shortened) ?? "Not ended yet")
-            summaryRow("Disruptions", value: "\(session.disruptionCount)")
-            summaryRow("Status", value: session.disruptionCount == 0 ? "Protected" : "Sleep window was broken")
+                GlassCard {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Label("Protected Night", systemImage: "checkmark.shield.fill")
+                            .foregroundStyle(ScrollessTheme.success)
+                            .font(.headline)
+                        Text("No penalty applied. Your phone stayed quiet during the protected window.")
+                            .foregroundStyle(ScrollessTheme.textSecondary)
+                        HStack(spacing: 12) {
+                            MetricPill(title: "Score", value: "91")
+                            MetricPill(title: "Penalty", value: "$0")
+                            MetricPill(title: "Streak", value: "7 days")
+                        }
+                    }
+                }
 
-            Spacer()
+                GlassCard {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Session Details")
+                            .font(.headline)
+                            .foregroundStyle(ScrollessTheme.textPrimary)
+                        summaryRow("Bedtime", value: "11:30 PM")
+                        summaryRow("Wake Time", value: "7:00 AM")
+                        summaryRow("Disruptions", value: "0")
+                        summaryRow("Shared with Group", value: "Enabled")
+                    }
+                }
+            }
+            .padding(20)
         }
-        .padding()
-        .navigationTitle("Summary")
+        .scrollessBackground()
     }
 
     @ViewBuilder
     private func summaryRow(_ title: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        HStack {
             Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(ScrollessTheme.textSecondary)
+            Spacer()
             Text(value)
-                .font(.headline)
+                .foregroundStyle(ScrollessTheme.textPrimary)
+                .fontWeight(.semibold)
         }
     }
 }
